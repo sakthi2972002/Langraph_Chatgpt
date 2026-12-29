@@ -1,0 +1,12 @@
+langgraph
+langchain
+langchain-openai
+fastapi
+uvicorn[standard]
+streamlit
+python-dotenv
+pydantic
+sqlalchemy
+psycopg[binary]
+pytest
+httpx
