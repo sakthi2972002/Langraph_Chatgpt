@@ -1,21 +1,44 @@
-from langgraph.graph import StateGraph , START, END
+import sqlite3
+
+from langgraph.graph import StateGraph, START, END
+from langgraph.prebuilt import ToolNode, tools_condition
+from langgraph.checkpoint.sqlite import SqliteSaver
 
 from backend.graph.state import Chatstate
-from backend.graph.nodes import Chatbot_node
+from backend.graph.nodes import Chatbot_node, tools
+
 
 def create_chatbot():
 
     graph = StateGraph(Chatstate)
 
-    #Nodes
+    # Add nodes
     graph.add_node("Chatbot", Chatbot_node)
+    graph.add_node("tools", ToolNode(tools))
 
-    #edges
-
+    # Add edges
     graph.add_edge(START, "Chatbot")
-    graph.add_edge("Chatbot", END)
 
-    Chatbot = graph.compile()
+    # Conditional routing
+    graph.add_conditional_edges(
+        "Chatbot",
+        tools_condition,
+        {
+            "tools": "tools",
+            "__end__": END
+        }
+    )
 
-    return Chatbot
+    graph.add_edge("tools", "Chatbot")
 
+    # SQLite checkpointing
+    conn = sqlite3.connect(
+        database="chatbot.db",
+        check_same_thread=False
+    )
+
+    checkpointer = SqliteSaver(conn)
+
+    chatbot = graph.compile(checkpointer=checkpointer)
+
+    return chatbot
