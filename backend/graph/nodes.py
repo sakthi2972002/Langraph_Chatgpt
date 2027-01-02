@@ -1,8 +1,10 @@
 from backend.services.llm import get_llm
 from backend.graph.state import Chatstate
 from backend.tools.calculator import calculator
+from backend.tools.web_search import web_search
+from backend.tools.document_qa import document_qa
 
-tools = [calculator]
+tools = [calculator, web_search, document_qa]
 
 llm = get_llm()
 

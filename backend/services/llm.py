@@ -6,7 +6,6 @@ load_dotenv()
 def get_llm():
     llm = ChatOpenAI(
         model="gpt-6-luna"
-      
     )
 
     return llm

@@ -1,3 +1,6 @@
+
+import os
+
 from backend.services.llm import get_llm
 
 
@@ -9,11 +12,48 @@ def create_rag_chain(retriever):
 
         # Retrieve relevant documents
         documents = retriever.invoke(question)
+        if not documents:
+            return "I couldn't find relevant information in the selected PDF documents."
 
-        # Combine retrieved content
-        context = "\n\n".join(
-            document.page_content for document in documents
-        )
+        # Prepare context with source information
+        context_parts = []
+
+        sources = []
+
+        for document in documents:
+
+            # Get original uploaded filename
+            source = document.metadata.get(
+                "filename",
+                os.path.basename(
+                    document.metadata.get("source", "Unknown")
+                )
+            )
+
+            # PyPDFLoader page numbers start from 0
+            page = document.metadata.get("page")
+
+            if page is not None:
+                page_number = page + 1
+            else:
+                page_number = "Unknown"
+
+            # Add source and content to context
+            context_parts.append(
+                f"""
+                Source: {source}
+                Page: {page_number}
+                Content: {document.page_content}
+                """
+            )
+
+            # Collect unique sources
+            source_info = f"{source} - Page {page_number}"
+
+            if source_info not in sources:
+                sources.append(source_info)
+
+        context = "\n\n".join(context_parts)
 
         # Create prompt
         prompt = f"""
@@ -25,13 +65,23 @@ def create_rag_chain(retriever):
         Question:
         {question}
 
-        If the answer is not available in the context,
-        say that you don't know.
+        Instructions:
+        - Do not use information outside the context.
+        - If the answer is unavailable, say you don't know.
         """
 
         # Generate answer
         response = llm.invoke(prompt)
 
-        return response.content
+        # Add source citations
+        answer = response.content
+
+        if sources:
+            answer += "\n\nSources:\n"
+            answer += "\n".join(
+                f"- {source}" for source in sources
+            )
+
+        return answer
 
     return rag_answer
